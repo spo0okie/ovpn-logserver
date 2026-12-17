@@ -6,7 +6,7 @@ import sys
 import time
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 import maxminddb
 
@@ -35,11 +35,15 @@ def update(path: Path) -> None:
             print(f"Не удалось прочитать старую базу: {exc}", file=sys.stderr)
 
     url = f"https://download.db-ip.com/free/dbip-city-lite-{month}.mmdb.gz"
+    # Cloudflare на download.db-ip.com отклоняет стандартный Python-urllib (403, код 1010).
+    request = Request(url, headers={
+        "User-Agent": "OpenVPN-LogServer/1.0 (+https://github.com/spo0okie/ovpn-logserver)",
+    })
     with NamedTemporaryFile(dir=path.parent, delete=False) as output:
         tmp = Path(output.name)
     try:
         # Читаем gzip до конца для проверки CRC. Хуки пока видят старый файл.
-        with urlopen(url, timeout=60) as response, gzip.GzipFile(fileobj=response) as data:
+        with urlopen(request, timeout=60) as response, gzip.GzipFile(fileobj=response) as data:
             with tmp.open("wb") as target:
                 shutil.copyfileobj(data, target)
         if release(tmp) != month:

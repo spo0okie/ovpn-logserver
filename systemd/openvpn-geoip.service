@@ -5,6 +5,8 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
+# Необязательный прокси только для загрузки DB-IP (HTTPS_PROXY=http://proxy.example.org:3128).
+EnvironmentFile=-/etc/default/openvpn-geoip
 StateDirectory=openvpn-geoip
 ExecStart=/opt/openvpn-logserver/venv/bin/python /opt/openvpn-logserver/collector/geoip_update.py /var/lib/openvpn-geoip/dbip-city-lite.mmdb
 TimeoutStartSec=10min

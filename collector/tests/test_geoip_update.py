@@ -26,6 +26,9 @@ def test_install_and_skip(mocker, tmp_path):
     updater.update(path)
     assert path.read_bytes() == b"new"
     download.assert_called_once()
+    # Запрос должен идентифицировать приложение вместо стандартного Python-urllib.
+    request = download.call_args.args[0]
+    assert request.get_header("User-agent").startswith("OpenVPN-LogServer/")
 
 
 @pytest.mark.parametrize("data", [b"invalid", gzip.compress(b"bad mmdb"), gzip.compress(b"x")[:-3]])
