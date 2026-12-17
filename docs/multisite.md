@@ -331,6 +331,8 @@ lock-файл синка (`SYNC_LOCK_PATH` всё равно задать раз
 
 ## MySQL: доступ с сайтов
 
+На каждом сервере сайта настройте [локальную DB-IP](deployment.md#geoip). Одной базы достаточно для всех инстансов на хосте.
+
 По пользователю на сайт, минимальные гранты (хукам нужны INSERT/UPDATE/SELECT):
 
 ```sql
@@ -339,7 +341,6 @@ GRANT SELECT, INSERT, UPDATE ON openvpn_logs.accounts     TO 'ovpn_chl'@'10.32.0
 GRANT SELECT, INSERT, UPDATE ON openvpn_logs.sessions     TO 'ovpn_chl'@'10.32.0.%';
 GRANT SELECT, INSERT, UPDATE ON openvpn_logs.vpn_servers  TO 'ovpn_chl'@'10.32.0.%';
 GRANT SELECT, INSERT, UPDATE, DELETE ON openvpn_logs.ccd_status TO 'ovpn_chl'@'10.32.0.%';
-GRANT SELECT, INSERT, UPDATE ON openvpn_logs.geoip_cache  TO 'ovpn_chl'@'10.32.0.%';
 ```
 
 (DELETE только на `ccd_status`: checker удаляет строки исчезнувших файлов.)

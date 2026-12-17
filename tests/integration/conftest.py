@@ -239,7 +239,7 @@ class VPNSimulator:
             from core.geoip import resolve_geoip
             
             account = create_or_get_account(self.db, cn)
-            geo = resolve_geoip(source_ip, self.db)
+            geo = resolve_geoip(source_ip)
             create_session(self.db, account.id, env_vars, geo)
             # create_session только flush'ит — коммитит вызывающий (в проде это
             # client_connect). Симулятор играет его роль, поэтому коммитит сам,

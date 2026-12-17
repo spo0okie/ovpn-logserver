@@ -22,6 +22,9 @@ env/
 logs/
 *.log
 
+# Локальная выгрузка адресов клиентов
+/geoip_cache.csv
+
 # Local databases / test artefacts
 *.db
 *.sqlite

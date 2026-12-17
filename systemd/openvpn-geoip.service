@@ -1,0 +1,13 @@
+[Unit]
+Description=Обновление локальной базы DB-IP City Lite
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+StateDirectory=openvpn-geoip
+ExecStart=/opt/openvpn-logserver/venv/bin/python /opt/openvpn-logserver/collector/geoip_update.py /var/lib/openvpn-geoip/dbip-city-lite.mmdb
+TimeoutStartSec=10min
+ProtectSystem=strict
+ProtectHome=true
+NoNewPrivileges=true

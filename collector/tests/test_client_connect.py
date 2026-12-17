@@ -59,7 +59,7 @@ def mock_geoip(mocker):
     """
     Мок для функции resolve_geoip.
 
-    I4.4: Мокаем GeoIP чтобы не делать реальные HTTP запросы.
+    I4.4: Подменяем локальную базу для воспроизводимости.
     """
     return mocker.patch(
         'collector.client_connect.resolve_geoip',
@@ -494,26 +494,19 @@ class TestI44GeoIP:
         finally:
             db.close()
 
-    def test_connect_handles_geoip_failure(self, test_engine, env, mocker):
-        """
-        Тест I4.4 + I4.5: При ошибке GeoIP сессия всё равно создается.
-        """
-        # Мокаем resolve_geoip чтобы он вернул пустые значения (как при ошибке)
-        mock_resolve = mocker.patch(
-            'collector.client_connect.resolve_geoip',
-            return_value={
-                'country': None,
-                'country_code': None,
-                'city': None,
-                'region': None,
-                'latitude': None,
-                'longitude': None,
-                'isp': None,
-            }
-        )
+    @pytest.mark.parametrize("broken", [False, True])
+    def test_connect_handles_geoip_failure(self, test_engine, env, mocker, tmp_path, broken):
+        """I4.4 и I4.5: отсутствие или повреждение MMDB не мешает записи."""
+        path = tmp_path / "city.mmdb"
+        if broken:
+            path.write_bytes(b"broken")
+        mocker.patch("core.geoip.DATABASE", path)
+        # Любая попытка выйти в сеть из хука нарушает I3.2.
+        connect = mocker.patch("socket.socket.connect", side_effect=AssertionError)
 
         result = run_client_connect(env, test_engine=test_engine)
 
+        connect.assert_not_called()
         # I4.5: Не блокируем VPN
         assert result == 0
 

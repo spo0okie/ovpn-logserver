@@ -8,6 +8,7 @@ docker/.env
 !.env.example
 
 # Артефакты и мусор
+geoip_cache.csv
 *.db
 logs/
 sessions/

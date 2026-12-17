@@ -14,8 +14,8 @@ pymysql==1.1.2
 # Парсинг сертификатов и CRL
 cryptography==46.0.4
 
-# GeoIP через ip-api.com
-requests==2.32.5
+# Локальная DB-IP City Lite
+maxminddb==3.3.0
 
 # Конфигурация
 pyyaml==6.0.3

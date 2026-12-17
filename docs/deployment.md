@@ -218,6 +218,47 @@ curl -u admin:СМЕНИТЕ_ПАРОЛЬ_АДМИНА http://localhost:8000/api
 
 ---
 
+## GeoIP
+
+На каждом хосте с `client-connect` установите [DB-IP City Lite](https://db-ip.com/db/download/ip-to-city-lite).
+На отдельном хосте CA или web файл не нужен. При обновлении существующей
+установки обновите зависимости в том же venv, который указан в шебанге хука.
+Для стандартной установки выполните от root из каталога проекта
+
+```bash
+cd /opt/openvpn-logserver
+venv/bin/pip install -r collector/requirements.txt
+install -m 0644 systemd/openvpn-geoip.service systemd/openvpn-geoip.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now openvpn-geoip.timer
+systemctl start openvpn-geoip.service
+journalctl -u openvpn-geoip.service -n 10 --no-pager
+```
+
+При изолированной установке запускайте pip от владельца venv. До первого
+запуска сервиса задайте через `systemctl edit openvpn-geoip.service` секцию
+`[Service]` с `User=ovpn-logserver`, чтобы код из доступного этому пользователю
+каталога выполнялся с его правами. Если проект лежит вне `/opt/openvpn-logserver`,
+скорректируйте оба пути в `ExecStart`.
+
+Таймер проверяет выпуск ежедневно. Сервис скачивает архив за текущий месяц
+UTC с `https://download.db-ip.com` только при отсутствии актуального файла.
+Он проверяет gzip, тип MMDB, месяц выпуска и контрольную запись. Если выпуск
+ещё не опубликован или проверка не пройдена, сервис завершится с ошибкой,
+старый файл останется на месте, а таймер повторит попытку на следующий день.
+Сервису не нужны конфигурация MySQL и IP клиентов.
+
+Хук читает `/var/lib/openvpn-geoip/dbip-city-lite.mmdb` при каждом подключении.
+Дайте пользователю OpenVPN доступ на чтение, в том числе внутри chroot, если
+он используется. В Docker смонтируйте каталог `/var/lib/openvpn-geoip` хоста
+по тому же пути только для чтения, чтобы была видна атомарная замена файла.
+Без базы сессии записываются с пустыми полями геолокации. Перезапуск OpenVPN
+при обновлении файла не нужен. Старые сессии остаются без изменений.
+
+Данные [DB-IP](https://db-ip.com/) распространяются по
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Сохраните ссылку
+на источник в подвале страниц при изменении шаблона.
+
 ## Развертывание с изоляцией (опционально)
 
 Полная инструкция с созданием отдельного пользователя и настройкой безопасности.

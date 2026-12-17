@@ -429,15 +429,8 @@ def client_connect(db_session=None):
                 SERVER_NAME, server_exc,
             )
 
-        # I4.4: Геолокация запрашивается ДО работы с сессиями: resolve_geoip
-        # пишет кэш и коммитит переданную сессию БД, а это разорвало бы
-        # транзакцию закрытия orphaned + создания новой.
-        logger.debug(f"Resolving GeoIP for {env_vars['trusted_ip']}")
-        geo = resolve_geoip(env_vars['trusted_ip'], db)
-        if geo:
-            logger.debug(f"GeoIP resolved: {geo}")
-        else:
-            logger.warning(f"Could not resolve GeoIP for {env_vars['trusted_ip']}")
+        # I4.4: только локальный MMDB, без сети и изменения транзакции.
+        geo = resolve_geoip(env_vars['trusted_ip'])
 
         # C5.1-C5.4 и I4.3 в ОДНОЙ транзакции: либо старые сессии закрыты и
         # новая создана, либо не изменилось ничего.

@@ -324,7 +324,8 @@ class TestCleanupOrphanedSessionsIdempotency:
 
         session = Session(
             account_id=account.id,
-            connected_at=utcnow(),
+            # C1.1 требует время строго до снимка даже при грубом шаге часов.
+            connected_at=utcnow() - timedelta(minutes=1),
             source_ip="10.0.0.1",
             status='active'
         )
@@ -416,10 +417,12 @@ class TestIntegrationCleanup:
         db.commit()
 
         # Создаем сессии
+        # Все три сессии должны существовать до снимка C1.1.
+        connected_at = utcnow() - timedelta(minutes=1)
         sessions = [
-            Session(account_id=accounts[0].id, connected_at=utcnow(), source_ip="10.0.0.1", status='active'),
-            Session(account_id=accounts[1].id, connected_at=utcnow(), source_ip="10.0.0.1", status='active'),
-            Session(account_id=accounts[2].id, connected_at=utcnow(), source_ip="10.0.0.1", status='active'),
+            Session(account_id=accounts[0].id, connected_at=connected_at, source_ip="10.0.0.1", status='active'),
+            Session(account_id=accounts[1].id, connected_at=connected_at, source_ip="10.0.0.1", status='active'),
+            Session(account_id=accounts[2].id, connected_at=connected_at, source_ip="10.0.0.1", status='active'),
         ]
         db.add_all(sessions)
         db.commit()
