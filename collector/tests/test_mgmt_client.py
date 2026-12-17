@@ -13,18 +13,11 @@ import os
 import sys
 import socket
 import pytest
-from unittest.mock import Mock, patch, MagicMock
+from unittest.mock import Mock, patch
 from pathlib import Path
 
 # Добавляем родительские директории в путь для импорта
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-
-# Пропускаем тесты, требующие Unix-сокет, на Windows
-skip_on_windows = pytest.mark.skipif(
-    sys.platform == 'win32',
-    reason="Unix sockets not available on Windows"
-)
 
 
 class TestMgmtClientInvariants:
@@ -379,46 +372,17 @@ class TestIsClientConnected:
             assert result is False
 
 
-class TestCustomSocketPath:
-    """
-    Тесты использования кастомного пути к сокету.
-    """
+@pytest.mark.parametrize("path", ["/custom/socket/path.sock", None])
+def test_socket_path(path, mocker):
+    """M1.2: подключаемся по переданному пути или по пути из конфигурации."""
+    from collector import mgmt_client
 
-    @skip_on_windows
-    def test_custom_socket_path_parameter(self):
-        """
-        Функция принимает кастомный путь к сокету.
-        """
-        from collector.mgmt_client import get_connected_clients
+    expected = path if path is not None else mgmt_client.get_mgmt_socket_path()
+    # Подменяем и файл, и модуль сокетов, включая отсутствующий в Windows AF_UNIX.
+    exists = mocker.patch.object(mgmt_client.os.path, "exists", return_value=True)
+    sock = mocker.patch.object(mgmt_client, "socket").socket.return_value
+    sock.recv.side_effect = [b"CLIENT_LIST\tclient1\t127.0.0.1\nEND\n", b""]
 
-        custom_path = "/custom/socket/path.sock"
-
-        # Мокаем функцию на уровне модуля, а не socket напрямую
-        with patch('collector.mgmt_client.socket.socket') as mock_socket:
-            # Эмулируем успешное подключение
-            mock_sock_instance = MagicMock()
-            mock_sock_instance.recv.return_value = b"END"
-            mock_socket.return_value = mock_sock_instance
-
-            result = get_connected_clients(mgmt_socket_path=custom_path)
-
-            # Проверяем что сокет был создан и подключен к правильному пути
-            mock_sock_instance.connect.assert_called_with(custom_path)
-
-    @skip_on_windows
-    def test_none_socket_path_uses_default(self):
-        """
-        При None в качестве пути используется путь по умолчанию.
-        """
-        from collector.mgmt_client import get_connected_clients, get_mgmt_socket_path
-
-        default_path = get_mgmt_socket_path()
-
-        with patch('collector.mgmt_client.socket.socket') as mock_socket:
-            mock_sock_instance = MagicMock()
-            mock_sock_instance.recv.return_value = b"END"
-            mock_socket.return_value = mock_sock_instance
-
-            result = get_connected_clients(mgmt_socket_path=None)
-
-            mock_sock_instance.connect.assert_called_with(default_path)
+    assert mgmt_client.get_connected_clients(mgmt_socket_path=path) == {"client1"}
+    exists.assert_called_with(expected)
+    sock.connect.assert_called_once_with(expected)

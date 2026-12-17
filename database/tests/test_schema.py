@@ -13,6 +13,8 @@ import os
 import subprocess
 import pytest
 import pymysql
+from alembic.config import Config
+from alembic.script import ScriptDirectory
 from typing import Generator
 
 
@@ -164,7 +166,7 @@ class TestInvariantI12:
         cursor = db_connection.cursor()
 
         # Шаг 1: Создаём аккаунт
-        cursor.execute("INSERT INTO accounts (cn) VALUES ('test_user')")
+        cursor.execute("INSERT INTO accounts (cn, serial_number) VALUES ('test_user', '101')")
         account_id = cursor.lastrowid
         db_connection.commit()
 
@@ -203,7 +205,7 @@ class TestInvariantI12:
         """
         cursor = db_connection.cursor()
 
-        cursor.execute("INSERT INTO accounts (cn) VALUES ('multi_session_user')")
+        cursor.execute("INSERT INTO accounts (cn, serial_number) VALUES ('multi_session_user', '101')")
         account_id = cursor.lastrowid
         db_connection.commit()
 
@@ -249,7 +251,7 @@ class TestInvariantI13:
         """
         cursor = db_connection.cursor()
 
-        cursor.execute("INSERT INTO accounts (cn) VALUES ('status_test')")
+        cursor.execute("INSERT INTO accounts (cn, serial_number) VALUES ('status_test', '101')")
         account_id = cursor.lastrowid
         db_connection.commit()
 
@@ -278,7 +280,7 @@ class TestInvariantI13:
         """
         cursor = db_connection.cursor()
 
-        cursor.execute("INSERT INTO accounts (cn) VALUES ('invalid_status_test')")
+        cursor.execute("INSERT INTO accounts (cn, serial_number) VALUES ('invalid_status_test', '101')")
         account_id = cursor.lastrowid
         db_connection.commit()
 
@@ -319,7 +321,7 @@ class TestInvariantI14:
         """
         cursor = db_connection.cursor()
 
-        cursor.execute("INSERT INTO accounts (cn) VALUES ('null_time_test')")
+        cursor.execute("INSERT INTO accounts (cn, serial_number) VALUES ('null_time_test', '101')")
         account_id = cursor.lastrowid
         db_connection.commit()
 
@@ -347,7 +349,7 @@ class TestInvariantI14:
         """
         cursor = db_connection.cursor()
 
-        cursor.execute("INSERT INTO accounts (cn) VALUES ('valid_time_test')")
+        cursor.execute("INSERT INTO accounts (cn, serial_number) VALUES ('valid_time_test', '101')")
         account_id = cursor.lastrowid
         db_connection.commit()
 
@@ -455,29 +457,14 @@ class TestInvariantI15:
         cursor.close()
         conn.close()
 
-    def test_migration_version_tracking(self) -> None:
-        """
-        Тест I1.5 (дополнительный): Проверка версионирования миграций.
-
-        Проверяет что Alembic корректно отслеживает версии миграций.
-        """
-        alembic_ini_path = os.path.join(
-            os.path.dirname(os.path.dirname(__file__)),
-            'alembic.ini'
-        )
-
-        result = subprocess.run(
-            ['alembic', '-c', alembic_ini_path, 'current'],
-            capture_output=True,
-            text=True,
-            cwd=os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
-        )
-
-        # Проверяем что команда выполнилась успешно
-        assert result.returncode == 0, f"Failed to get current version: {result.stderr}"
-
-        # Проверяем что текущая версия - '001'
-        assert '001' in result.stdout, f"Expected version 001, got: {result.stdout}"
+    def test_migration_version_tracking(self, db_connection: pymysql.Connection) -> None:
+        """I1.5: в тестовой БД применена последняя миграция проекта."""
+        config = Config(os.path.join(os.path.dirname(os.path.dirname(__file__)), "alembic.ini"))
+        # Получаем head из графа миграций, чтобы тест не зависел от номера релиза.
+        head = ScriptDirectory.from_config(config).get_current_head()
+        with db_connection.cursor() as cursor:
+            cursor.execute("SELECT version_num FROM alembic_version")
+            assert [row["version_num"] for row in cursor.fetchall()] == [head]
 
 
 if __name__ == '__main__':
